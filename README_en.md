@@ -1,98 +1,158 @@
-# Fellowship: A Domain-Specific Language for Group Trip Planning
+# Fellowship: A domain-specific language for planning group trips
 
-## 1. Motivation
+## Motivation
 
-Over the past 4 to 5 years of university life and numerous trips with different groups of friends, we have repeatedly faced the same organizational problem: planning a group trip often turns into an exhausting and chaotic debate. Reconciling everyone's availability, destination preferences, personal conflicts, visa requirements, and social preferences ("I'll only go if X goes, but I don't want to go with Y") through unstructured chats and messages is almost impossible without leaving someone dissatisfied. As graduation and the transition into professional life approach, free time becomes scarcer, while obligations and scheduling differences make organizing trips increasingly difficult.
+Over the past 4 to 5 years, through our student days and many shared trips with different groups of friends, we have run into the same organizational problem: planning a group trip always turns into an exhausting and chaotic debate. Matching free days, destination preferences, personal conflicts, visa rules, and social wishes ("I'll go only if X goes, but I won't go with Y") through unstructured chats and messages is almost impossible to bring to a common result without leaving someone unhappy. As the end of our studies and the move into working life get closer, free time gets scarcer, and obligations and differences in schedules make organizing even harder.
 
-This project aims to eliminate that chaos. Instead of endless discussions, we need a tool that allows everyone to clearly define their conditions, while the computer automatically finds compatible combinations of preferences—or precisely explains why an agreement is not possible at a given time.
+This project comes from the need to remove that chaos. Instead of endless arguments, we need a tool that lets everyone state their conditions clearly, while the computer finds the overlap of all wishes, or explains why an agreement is not possible at that moment.
 
-## 2. Core Concept
+The same chaos starts once the research begins. Someone sends a link to an apartment, someone a ticket price, someone "come on, split it by five". Fellowship keeps those findings in the same file, next to people's conditions, and builds an estimate for a group that can actually go.
 
-**Fellowship** is a domain-specific language (`textX`) that replaces chaotic group-chat planning with a single `.fellas` configuration file. Using declarative syntax organized by participant, users define their availability, visas, social relationships, and personal preferences or restrictions (such as preferred transport, trip duration, accommodation tier, and travel companions). The built-in catalog contains only the geographical hierarchy of continents, countries, and cities/places. The organizer researches and enters accommodation, price, and transport information for each specific trip.
+## Core idea
 
-The language engine automatically combines and checks participant constraints (dates, visas, social relationships, desired destinations, transport, and accommodation tier), returning viable group combinations and trip plans or precise diagnostics explaining why an agreement cannot be reached. Prices entered by the user are informational; the system does not estimate or automatically calculate the total cost of a trip.
+Fellowship is a domain-specific language for group travel. The grammar and the processing of the file are done in textX, as the course requires. The file extension is .fellas. The language is registered so that the textX tool can see it, and the check of conditions and the price estimate run as a generator. The language comes with a language server, through textX-LS and the Language Server Protocol, so that code completion and syntax highlighting work in the editor. The package is installed with pip and described in pyproject.toml. The code is public on GitHub, under an OSI license.
 
-## 3. System Architecture and Built-in Catalog
+The goal of the language is one file instead of an agreement in a chat. Each person writes when they are free, who they want to go with, and what does not suit them. In the same file someone enters what they found for a place: stays, tickets, cars. The program looks for groups that pass those conditions and, for a group that passes, estimates the price from the findings that were entered.
 
-To reduce unnecessary typing, Fellowship uses a built-in geographical catalog, while variable accommodation and transport details are entered manually for each trip.
+## How the language is written
 
-### 3.1 Built-in Reference Catalog (Automated Data)
+The whole file is one trip block. It holds the trip name, the description, the currency, the places, and the people. The order of blocks, and of fields inside a block, does not matter.
 
-At startup, the system loads a built-in reference dataset (local JSON/SQLite/CSV files or geographical tables) containing:
+Names of people and places are words without quotes and without spaces: ana, budva. The name of a particular stay, flight, bus, or car goes in quotes, because it can contain a space. Descriptions and links are text in quotes.
 
-* **Locations and geographical hierarchy only:** Continents contain countries, and countries contain cities/places (e.g. `budva` → Montenegro → Europe). Users specify a place name and, if necessary, disambiguate it with a country code, e.g. `budva_me`.
+A date is written as year-month-day. A range is written with two dots, and both ends are included. A list goes in square brackets. Prices are numbers, they may have a decimal part, and they are not negative. Every price is in the currency given in the trip.
 
-* The catalog **does not contain** prices, accommodation, accommodation tiers, transport options, transport prices, or visa requirements. These details cannot be reliably predefined because they change frequently and depend on the group's travel style and needs.
+A name that is mentioned does not have to have its block yet. Ana can say she knows Marko, and person marko can be added later. The same goes for a place: budva can appear in a wish or a refusal before place budva.
 
-* **Automatic derivations:**
+An estimate for a place starts only once that place block has at least one stay and at least one transport. Until then, there is nothing to calculate for that place. Once at least one stay and one transport are entered, only what is written is used. If only a bus is written, there is no flight and no car. If one stay is written, that stay is the only option.
 
-  * **Seasons from dates:** Seasons (`spring`, `summer`, `autumn`, `winter`) are automatically derived from overlapping availability periods unless explicitly constrained.
+If knows, partner, or visas is left out on a person, the person does not have it. If a field is left out of a wish, the person has no condition on it.
 
-  * **Symmetric acquaintances:** If `ana` lists `marko` in `knows`, the relationship is automatically symmetric (`marko` also knows `ana`). A `partner` relationship is treated as a special close relationship that also automatically implies `knows`.
+A group has at least two people. A group of one person can pass only if someone explicitly allows 1 in people, and only when that range allows that one person.
 
-  * **Global settings:** Currency is defined once at the `trip` level and is used when displaying manually entered prices.
+A person who has neither wants nor refuses for a place can join a group for that place, if the other conditions pass (visa, free days, and other people's refusals).
 
-### 3.2 User-Defined Trip Details (`trip` Block)
+Several windows of free days are not merged into one. A July window and an August window stay two separate periods, and the trip has to fit into one continuous overlap.
 
-The catalog is used only to resolve geographical relationships. Within the `trip` block, the user enters a description, any applicable visa requirement, available accommodation tiers with prices, and transport options with prices and capacities for each desired place. These details apply only to the specific trip; there are no default prices or price overrides from the catalog.
+days is the number of nights that are paid for. Leaving on 8 July and returning on 14 July is 6 nights. The free period has to cover both the day of departure and the day of return. The number of nights is the difference between those two dates.
 
-## 4. Language Syntax (`.fellas`)
-
-A `.fellas` file consists of a global `trip` configuration block, followed by one `person` block for each participant.
-
-### 4.1 `trip` Block and Place Definitions (`place`)
+## Trip
 
 ```
 trip "Summer 2026" {
+    description "A shared summer holiday after the exams"
     currency eur
 
     place budva {
-        description "A seaside resort on the Montenegrin coast"
-        requires_visa schengen
+    }
 
-        stays {
-            low { price_per_night 15 }
-            mid { price_per_night 30 }
-            high { price_per_night 60 }
+    person ana {
+    }
+}
+```
+
+- trip "Summer 2026" is the name of the trip.
+- description is a short description. It can be left out.
+- currency is the currency of every price in the file. It is written once. Examples: eur, rsd, usd.
+- The place and person blocks from the later sections sit inside this trip. The empty braces here only show the spot. In a real file, the contents from the following examples go inside.
+
+## Place
+
+```
+place budva {
+    description "A seaside resort on the Montenegrin coast"
+    requires_visa schengen
+
+    stays {
+        stay "Apartman Rozino" {
+            quality medium
+            fits 3
+            price_per_night 150
+            link "https://example.com/rozino"
+            area "center"
+            description "close to the beach, June is free"
         }
-
-        transports {
-            car { price 100 capacity 5 }
-            bus { price 40 }
+        stay "House on the hill" {
+            quality high
+            fits 4
+            price_per_night_per_person 45
+            link "https://example.com/brdo"
+            description "a wider view, farther from the sea"
         }
     }
 
-    place brussels {
-        requires_visa schengen
-        description "The capital of Belgium"
-        stays {
-            mid { price_per_night 45 }
-            high { price_per_night 75 }
+    transports {
+        flight "10 July" {
+            way return
+            departs 2026-07-10
+            returns 2026-07-17
+            price_per_person 80
         }
-        transports {
-            flight { price 120 }
+        flight "10 September" {
+            way return
+            departs 2026-09-10
+            returns 2026-09-17
+            price_per_person 200
+        }
+        bus "Lasta" {
+            way oneway
+            departs 2026-07-08
+            price_per_person 25
+        }
+        car "Fiat" {
+            seats 4
+            price 280
+        }
+        car "Van" {
+            seats 8
+            price_per_person 35
+            count 1
         }
     }
 }
 ```
 
-* **`currency`**: Currency code for manually entered prices within the trip (e.g. `eur`, `rsd`, `usd`).
+- place budva introduces a place. The name is what is written in wants and refuses. A wish or a refusal for Budva may appear before this block, because the place can be added later.
+- description is a description of the place. It can be left out. The text is not interpreted: if a date or a price appears in the description, it does not enter the calculation.
+- requires_visa schengen means that every person in the group for this place must have that visa. If the field is missing, no visa is required. The visa name is a word, the same word that appears in visas on a person.
 
-* **`place <name>`**: A reference to a city/place from the geographical catalog. The catalog automatically determines its country and continent.
+Accommodation:
 
-  * **`description "text"`** *(optional)*: A short description of the place.
+- stays holds one or more stay blocks, everything someone found: an apartment, a house, a room.
+- stay "Apartman Rozino" is the name of that finding.
+- quality is low, medium, or high, as the person who found it judged that stay. The field is always written.
+- fits is how many people the listing is for. A whole number, at least 1. It is used to choose the price sample. A group of 4 can still get an estimate from a listing for 3.
+- price_per_night is the price of the whole stay for one night. price_per_night_per_person is the price per person for one night. Exactly one of the two is written. Both writings become the same thing: 150 and fits 3 become 50 per person, 45 per person and fits 4 become 180 for the whole stay.
+- link, area, and description can be left out. link is the address of the listing, area is the part of the place, description is what the finder saw. None of that enters the formula.
 
-  * **`requires_visa <visa_name>`** *(optional)*: Visa requirement for entering the country/place. Since the catalog does not contain visa information, this requirement must be entered manually when applicable. If specified, every group member must hold the required visa.
+One sample is chosen from the findings for a given level and a given group of N people:
 
-  * **`stays { ... }`**: A place can have one or more accommodation options. Options are identified by the tiers `low`, `mid`, and `high`; for each tier, the user can enter `price_per_night`, meaning the accommodation price per night. It is not necessary to specify all three tiers.
+- Only stay blocks whose quality is accepted by every person in the group who wrote quality are considered. A person who did not write quality accepts all three levels. If more than one level passes, each level is a separate variant, with its own estimate.
+- If a listing exists with fits equal to N, that one is taken. An exact capacity wins even when a neighboring listing, after scaling, is cheaper.
+- If there is no exact one, the listing whose fits is closest to N is taken. The price per person from that listing is multiplied by N. A listing for 3 at 150 and a group of 4 give 50 per person and 200 per night.
+- If two listings are equally close, the cheaper price per person is taken. Both stay recorded with the estimate. If the price per person is the same as well, one of them is taken, and the estimate says which.
+- Every estimate also carries the difference between fits and N.
+- Two listings are not added together into one stay. One plan uses one sample.
+- The accommodation price for the stay is the price per night times the number of nights. Because days is a range, this comes out as a range, from the fewest to the most accepted nights.
 
-  * **`transports { ... }`**: Manually specified transport modes and their informational prices. Examples include `car`, `bus`, `flight`, and `train`. For `car`, a `capacity` must also be specified (a maximum of 5 people per car); the price is entered as researched information for the specific trip.
+Transport:
 
-**Important:** Accommodation (`stay`) and transport prices are informational values entered by the user. Fellowship does not retrieve them from the catalog, estimate them, automatically split them among travelers, or use them for automatic budget checks or destination ranking. Actual costs depend on many factors, so researching and assessing them remains the trip organizer's responsibility.
+- transports holds the flights, buses, and cars that were found. flight, bus, and car can be repeated, each finding on its own.
+- The name in quotes is how the finder labeled it.
+- For flight and bus, price_per_person is the price of one ticket. way is return or oneway. departs is the day of departure. For return, returns is also written, the day of coming back. For oneway there is no returns field.
+- A ticket is a reference for roughly how much the transport would cost. The date and the price are what matter. The days range and the number of nights between departure and return do not enter this calculation.
+- For return, the price is divided by 2, and that half is the price for the departure date. A return ticket of 80 on 10 July gives 40 per person for that date. A return ticket of 200 on 10 September gives 100 per person for that date.
+- For oneway, the whole price applies to the departure date. It is not multiplied by two.
+- When the group travels on some other day, the closer of the found dates is taken, together with its price. That is a reference, not a ticket for their exact day. If they want to go about a month from one of those two dates, the estimate is the price of the one that is closer.
+- Two tickets on the same day: the cheaper one is taken, and the other stays recorded. If they have the same price, one of them is taken, and it is stated which.
+- car has no dates. seats is the number of seats, at least 1. price is the price of the whole vehicle for the trip to that place. price_per_person is the price per person when the car is full. Exactly one of the two is written. From 280 and 4 seats comes 70 per person when the car is full. From 35 per person and 8 seats comes 280 for the vehicle.
+- The number of vehicles is N divided by seats, rounded up. The full price of the vehicle is multiplied by that number, then divided by N. Four people in a car with five seats still split the full price of one car. An empty seat is not taken off the bill.
+- count is how many such vehicles we have. If it is left out, as many identical ones are taken as the formula asks for. If count is written and the group needs more vehicles than count allows, that car does not apply to that group.
+- Several car blocks are different listings. The one whose total price for this group comes out lowest is taken, among those the group fits into.
+- Seats in a car are a limit. If the group does not fit into the allowed number of vehicles, that transport does not exist for them.
+- Every mode of transport that all members accept, and that the place has, is a separate variant. A person who did not write transport accepts everything that was entered.
 
-### 4.2 `person` Block
-
-Each participant fills in their own independent block:
+## Person
 
 ```
 person ana {
@@ -103,264 +163,102 @@ person ana {
         2026-07-05 .. 2026-07-18,
         2026-08-01 .. 2026-08-10
     ]
-
-    wants budva {
-        transport [car, bus]
-        with partner
-        only_known true
-        days 5..10
-        stay_tier [mid, high]
-        people 2..5
-    }
-
-    refuses {
-        brussels {
-            seasons [winter]
-        }
-        budva {
-            if_going [petar]
-        }
-    }
-}
-```
-
-#### Person Attributes
-
-* **`knows [p1, p2, ...]`**: A list of people this participant knows (automatically symmetric).
-
-* **`partner <person>`** *(optional)*: Designates a travel partner (automatically implies `knows`).
-
-* **`visas [v1, v2, ...]`**: A list of valid visas held by the person (e.g. `schengen`, `us`, `uk`).
-
-* **`free [start .. end, ...]`**: One or more inclusive date intervals during which the person is available to travel.
-
-#### `wants` Rules ("Specified = Required, Omitted = Indifferent")
-
-A `wants <place>` block expresses a desire to visit `<place>` and defines conditions for that preference:
-
-* **Indifference rule:** If an attribute inside `wants` is **specified**, every valid proposal for that person must satisfy it. If an attribute is **omitted**, the person has no restriction on that dimension ("they don't mind").
-
-* **Ranges and lists:** Where applicable, values can be a single value, a list `[a, b]`, or an inclusive range `min..max`:
-
-  * `days <integer | min..max>`: Desired trip duration in days (e.g. `days 7` or `days 3..12`).
-
-  * `people <integer | min..max>`: Desired total group size (e.g. `people 2..5` or `people 3..4`).
-
-  * `transport <mode | [modes]>`: Preferred transport mode(s) (e.g. `transport car` or `transport [car, bus]`).
-
-  * `stay_tier <tier | [tiers]>`: Acceptable accommodation tier(s) (`low`, `mid`, `high`). The value is matched against one of the options specified in the place's `stays` block.
-
-  * `seasons <season | [seasons]>`: Preferred seasons (`spring`, `summer`, `autumn`, `winter`).
-
-  * `with partner`: A Boolean flag; if present, the person will only go if their `partner` is also part of the valid group.
-
-  * `only_known <true | false>`: If `true`, the person specifying this condition must know every other member of the resulting subgroup.
-
-#### `refuses` Rules (Hard Veto)
-
-The `refuses` block defines strict rejections (**hard vetoes**):
-
-* **Unconditional place refusal:** `brussels {}` (or `refuses_all [brussels]`) means that the person refuses to visit Brussels under any circumstances.
-
-* **Conditional place refusal:** `place { ... }` rejects a destination **only** when the specified conditions are met:
-
-  * `seasons [winter]`: Refuses the place during winter.
-
-  * `if_going [petar]`: Refuses the place if any of the listed people are in the subgroup.
-
-  * `transport [bus]`: Refuses the place if the selected transport mode is in the specified list.
-
-## 5. Evaluation Semantics and Rules
-
-The evaluation engine generates candidate proposals based on all places mentioned in `wants` blocks and the accommodation options defined for those places. It then examines valid subgroups $G \subseteq P$ (where $|G| \ge 1$, subject to any `people` ranges). Each combination of a place and a selected `stay_tier` represents a separate candidate.
-
-### 5.1 Hard Constraint Filtering (Must Pass)
-
-For a candidate $(\text{Place}, \text{Subgroup } G, \text{Transport}, \text{Date Window}, \text{Duration } D)$ to be valid:
-
-1. **Proposal origin:** At least one member of subgroup $G$ must have a `wants` entry for the proposed place.
-
-2. **Hard vetoes (`refuses`):** No member of subgroup $G$ may have an activated `refuses` rule based on the place, season, transport, or travel companions in $G$.
-
-3. **Visa check:** If the place requires a visa, every member of subgroup $G$ must hold that visa.
-
-4. **Date intersection and duration:**
-
-   * Compute the intersection of the `free` date intervals for all members of subgroup $G$.
-
-   * Let $L$ be the length (in days) of a continuous overlapping availability interval.
-
-   * There must be a valid duration $D$ (satisfying the `days` constraint of every member who specified one) such that $D \le L$. Any $D$-day window within the $L$-day overlap is valid.
-
-5. **Social constraints:**
-
-   * **`only_known true`:** For every member $u \in G$ who specified `only_known true`, every other member $v \in G \setminus \{u\}$ must belong to $u.\text{knows}$. (The other members are not required to know one another unless they also specify `only_known true`.)
-
-   * **`with partner`:** For every member $u \in G$ who specified `with partner`, their partner $p$ must also be in subgroup $G$ (and must independently satisfy all hard constraints). If $p \notin G$, member $u$ cannot participate in this combination.
-
-   * **Group size (`people`):** $|G|$ must fall within the `people` range specified by every member of subgroup $G$ who defined one.
-
-6. **Transport and accommodation tier:**
-
-   * The selected `stay_tier` must exist in the place's `stays` block and must match the preference of every member of subgroup $G$ who specified `stay_tier`.
-
-   * The selected transport must be listed in the place's `transports` block and be allowed by every member of subgroup $G$ who specified a `transport` preference. If transport capacity is specified, the group must fit within the required number of vehicles. For `car`, the capacity is at most 5 people per car.
-
-7. **Informational cost data:**
-
-   * `price_per_night` and transport prices entered in the `place` block may be displayed in the report as information for the organizer.
-   * The system does not calculate the total trip cost, per-person cost, or cost distribution among group members.
-   * The system does not check `budget` or use prices to rank candidates. The organizer researches and assesses whether the listed prices are acceptable for the group.
-
-### 5.2 Ranking Successful Combinations
-
-All valid combinations are ranked in descending order by **preference satisfaction score**:
-
-1. **Number of active `wants` preferences:** The number of subgroup members who explicitly listed the destination in their `wants` block (as opposed to members who were neutral and simply did not have a `refuses` rule).
-
-2. **Number of satisfied `wants` conditions:** The total number of explicitly specified criteria in `wants` blocks that the subgroup satisfies (e.g. preferred transport, duration range, accommodation tier, group size, and traveling with a partner).
-
-3. **Tie-breaker:** A larger group size $|G|$. Prices are not used for ranking.
-
-### 5.3 Conflict Diagnostics and Unfulfilled Preferences
-
-When a destination or participant fails validation—or when a specific `wants` preference cannot be fulfilled—the system records structured diagnostic reasons:
-
-* **Individual conflicts:** e.g. *"Ana requested `days 7`, but her overlapping availability with Marko is only 5 days."*
-
-* **Triggered hard vetoes (`refuses`):** e.g. *"Ana refused Budva because Petar is in the group (`if_going [petar]`)."*
-
-* **Partner dependency failure:** e.g. *"Ana cannot go to Brussels because `with partner` requires Marko, and Ana refused Brussels."*
-
-* **Visa failures:** e.g. *"Petar does not have the required `schengen` visa."* Prices and budgets are not checked automatically.
-
-* **Unfulfilled `wants` summary:** Lists every participant's `wants` block that did not appear in any valid plan, together with the exact reason (the bottleneck) that prevented it.
-
-## 6. Complete Example (`trip.fellas` and Output Report)
-
-### 6.1 Input File (`trip.fellas`)
-
-```
-trip "Summer 2026" {
-    currency eur
-
-    place budva {
-        description "A seaside resort on the Montenegrin coast"
-        stays {
-            low { price_per_night 15 }
-            mid { price_per_night 30 }
-            high { price_per_night 60 }
-        }
-        transports {
-            car { price 100 capacity 5 }
-            bus { price 40 }
-        }
-    }
-
-    place brussels {
-        requires_visa schengen
-        description "The capital of Belgium"
-        stays {
-            mid { price_per_night 45 }
-            high { price_per_night 75 }
-        }
-        transports {
-            flight { price 120 }
-        }
-    }
-}
-
-person ana {
-    knows [marko, petar]
-    partner marko
-    visas [schengen]
-    free [
-        2026-07-05 .. 2026-07-18
-    ]
-
-    wants budva {
-        transport [car, bus]
-        with partner
-        only_known true
-        days 5..10
-        stay_tier [mid, high]
-        people 2..4
-    }
-
-    refuses {
-        brussels {}
-        budva {
-            if_going [petar]
-        }
-    }
 }
 
 person marko {
-    knows [ana, petar]
     partner ana
     visas [schengen]
-    free [
-        2026-07-08 .. 2026-07-22
-    ]
-
-    wants budva {
-        people 2..4
-    }
-
-    wants brussels {
-        seasons [summer, winter]
-        transport flight
-    }
+    free [ 2026-07-08 .. 2026-07-22 ]
 }
 
 person petar {
-    knows [ana, marko]
-    visas []
-    free [
-        2026-07-07 .. 2026-07-14
-    ]
+    visas [schengen]
+    free [ 2026-07-06 .. 2026-07-16 ]
+}
+
+person jovan {
+    visas [schengen]
+    free [ 2026-07-01 .. 2026-07-31 ]
+}
+
+person mila {
+    visas [schengen]
+    free [ 2026-07-01 .. 2026-07-31 ]
 }
 ```
 
-### 6.2 Expected Output Report
+- person ana introduces a person. The name is used in knows, partner, and in other people's conditions.
+- knows is the list of people this person knows. The link works in both directions: if Ana lists Marko, Marko knows Ana too. Left out, it means the person knows nobody through this field.
+- partner is the person they are in a relationship with. Then both have each other as a partner, and they know each other. If both sides name a partner, it has to be the same person. Otherwise it is an error. Left out, it means there is no partner.
+- visas is the list of visas the person has. Left out, it means they have none. The names are words, the same as in requires_visa.
+- free are the periods when the person can be on a trip, including the day of departure and the day of return. Several lines are separate periods. Without free the person has no free day, so they cannot join a group. They can write free on its own.
+- Petar, Jovan, and Mila have neither wants nor refuses. They can join a group for a place, but they will not generate a trip proposal, because wants is what generates one. They will also be placed into anything, because they have no refuses (unless someone else removes them).
+
+## Wishes
+
+A wants block sits inside person. One person can have several wants blocks, for different places.
 
 ```
-====================================================================
-                FELLOWSHIP - TRIP EVALUATION REPORT
-====================================================================
-
-[✔] SUCCESSFUL DESTINATIONS (Ranked by Satisfied Preferences)
---------------------------------------------------------------------
-1. DESTINATION: Budva (Montenegro, Europe)
-   Ranking score: 8 satisfied preferences (2 explicit wants)
-   Season: Summer | Accommodation tier: Mid | Transport: Car
-   Valid group: [Ana, Marko] (2 people)
-   Overlapping availability: 2026-07-08 to 2026-07-18 (11 available days)
-   Valid trip duration: 5 to 10 days (e.g. 7 days: 2026-07-08 .. 2026-07-14)
-
-   Informational details entered by the organizer:
-   * Mid accommodation: 30 EUR per night
-   * Car: 100 EUR, capacity up to 5 people
-   * Bus: 40 EUR
-   Note: The system does not calculate the total cost or check budgets.
-
-   Why Petar is not in this subgroup:
-   - Ana has a hard veto: she refuses Budva if Petar goes (`if_going [petar]`).
-
---------------------------------------------------------------------
-[✘] UNSUCCESSFUL DESTINATIONS AND UNFULFILLED PREFERENCES
---------------------------------------------------------------------
-1. DESTINATION: Brussels (Belgium, Europe)
-   Status: No valid group combination was found.
-
-   Diagnostics:
-   - ANA: Unconditionally refused Brussels (`refuses { brussels {} }`).
-   - PETAR: Missing the required visa (`schengen`).
-   - MARKO: Wants to visit Brussels, but no valid subgroup of >= 2 people
-     can be formed (Ana refused; Petar does not have a `schengen` visa).
-
-2. UNFULFILLED PREFERENCES SUMMARY:
-   - Marko's `wants brussels`: Failed because there are not enough eligible
-     travel companions (Ana: hard veto; Petar: missing `schengen` visa).
-====================================================================
+wants budva {
+    transport [car, bus]
+    with partner
+    only_if petar or jovan
+    without [mila]
+    days 5..10
+    dates [
+        2026-07-01 .. 2026-08-31
+    ]
+    seasons [summer]
+    quality [medium, high]
+    people 2..5
+    budget 400
+}
 ```
+
+The same only_if can also be written like this. These are separate examples of the writing, not three conditions at once.
+
+```
+only_if petar
+only_if petar or marko
+only_if petar and marko
+only_if petar and (marko or jovan)
+```
+
+- wants budva means the person wants that place, under the conditions in the block.
+- transport is the acceptable transport: one word or a list. The values are car, bus, and flight.
+- only_if is who must go. and and or permutations are allowed.
+- without is the list of people they will not join that group with. One name is enough, or a list. If anyone from the list is in the group, this person does not enter that group.
+- days is the acceptable number of nights: one number or a range. days 7 means exactly 7 nights. days 5..10 means from 5 to 10, both ends included.
+- dates are the dates within which they agree to go to this place, the same shape as free. The trip has to fall both inside this and inside the free periods of every member of the group.
+- seasons are the seasons: spring, summer, autumn, winter, one or a list. The whole stay, from departure to return, has to fall in the requested season.
+- quality is the acceptable level of stay, the same three levels as on stay. One level or a list.
+- people is the acceptable size of the whole group, a number or a range. The group has to fall inside the range of every member who wrote people. The default lower bound is 2, and it applies to a member who did not write people.
+- budget is how much that person will pay at most for this whole trip, for themselves, in the trip currency. If the estimate comes out higher, the plan still stands. The overrun stays recorded next to that person. Budget does not choose which plan wins, it is only a note. (We might add ±10% of the budget here: if it goes over by that much it is still okay, otherwise it is not.)
+- A field that is not written does not constrain the person. Ana without seasons accepts every season that her dates cover.
+
+The conditions of one wish apply together. A person enters a group for that place only if all of their written conditions pass. The visa of the place applies to every member of the group, including those who did not write a wish.
+
+## Refusals
+
+A refuses block sits inside person. Brussels in the example has its own place block in the same trip. It is left out here so that the refusal stays short.
+
+```
+refuses {
+    brussels {}
+    budva {
+        seasons [winter]
+        transport [bus]
+    }
+    budva {
+        if_going [jovan]
+    }
+}
+```
+
+- brussels {} means the person does not go to Brussels under any condition.
+- One budva block with several fields refuses Budva when all of those fields hold at once. In the example that is a winter trip by bus.
+- The same place can appear in two blocks. Each block is a separate refusal. The second budva block refuses every Budva in which Jovan goes, regardless of season and transport.
+- seasons, transport, and dates have the same meaning as in wants. Here they describe when the refusal applies.
+- if_going is a list of people. When that block applies, it is enough that anyone from the list is in the group. This also covers someone who has no wants for that place and would otherwise be included.
+- without in a wish and if_going in a refusal do the same thing to the makeup of the group: this person is not in a group together with the people listed. without is written on a wish, if_going on a refusal.
+- An empty refuses block is not written. A person who never mentions a place can still join a group for it.
