@@ -1,0 +1,19 @@
+// Sloj 1: trip, opis, valuta, prazno mesto i prazna osoba.
+// Redosled polja unutar trip-a nije bitan.
+
+Trip:
+    'trip' name=STRING '{'
+        ('description' description=STRING
+        | 'currency' currency=ID
+        | places+=Place
+        | persons+=Person)*
+    '}'
+;
+
+Place:
+    'place' name=ID '{' '}'
+;
+
+Person:
+    'person' name=ID '{' '}'
+;

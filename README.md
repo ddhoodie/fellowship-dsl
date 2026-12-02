@@ -262,3 +262,21 @@ refuses {
 - if_going je lista osoba. Kad taj blok važi, dovoljno je da bilo ko sa liste bude u grupi. Time se pokriva i neko ko nema wants za to mesto, pa bi inače bio ubačen.
 - without u želji i if_going u odbijanju rade istu stvar nad sastavom grupe: ova osoba nije u grupi zajedno sa navedenima. without piše uz želju, if_going uz odbijanje.
 - Prazan refuses blok se ne piše. Osoba koja mesto nigde ne pominje i dalje može da uđe u grupu.
+
+## Instalacija i provera
+
+Potreban je Python 3.10 ili noviji. Na Windowsu komanda je `py`, jer `python` i `pip` nisu na PATH-u.
+
+Iz ovog foldera:
+
+```
+py -m venv .venv
+.venv\Scripts\activate
+pip install -e .
+textx check examples/leto.fellas
+textx generate examples/leto.fellas --target cena
+```
+
+`textx list-languages` treba da pokaže `fellowship (*.fellas)`.
+
+

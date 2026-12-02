@@ -1,0 +1,10 @@
+trip "Leto 2026" {
+    description "Zajedničko letovanje posle ispitnog roka"
+    currency eur
+
+    place budva {
+    }
+
+    person ana {
+    }
+}

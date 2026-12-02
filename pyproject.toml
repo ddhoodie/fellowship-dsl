@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fellowship"
+version = "0.1.0"
+description = "Domen-specifični jezik za planiranje grupnih putovanja"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "textX[cli]>=4.1",
+]
+
+[project.entry-points.textx_languages]
+fellowship = "fellowship:fellowship_language"
+
+[project.entry-points.textx_generators]
+fellowship_cena = "fellowship.generator:cena_generator"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fellowship = ["*.tx"]
