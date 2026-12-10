@@ -1,0 +1,39 @@
+trip "Leto 2026" {
+    description "Zajedničko letovanje posle ispitnog roka"
+    currency eur
+
+    place budva {
+    }
+
+    person ana {
+        knows [marko, petar]
+        partner marko
+        visas [schengen]
+        free [
+            05-07-2026 .. 18-07-2026,
+            01-08-2026 .. 10-08-2026,
+            20-08-2026
+        ]
+    }
+
+    person marko {
+        partner ana
+        visas [schengen]
+        free [ 08-07-2026 .. 22-07-2026 ]
+    }
+
+    person petar {
+        visas [schengen]
+        free [ 06-07-2026 .. 16-07-2026 ]
+    }
+
+    person jovan {
+        visas [schengen]
+        free [ 01-07-2026 .. 31-07-2026 ]
+    }
+
+    person mila {
+        visas [schengen]
+        free [ 01-07-2026 .. 31-07-2026 ]
+    }
+}
