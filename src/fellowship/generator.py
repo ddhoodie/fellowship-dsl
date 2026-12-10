@@ -9,7 +9,13 @@ def _list(values):
     return ", ".join(values) if values else "-"
 
 
-def _period(item):
+def _is_week_part(item):
+    return hasattr(item, "kind") and item.kind in ("weekends", "workdays")
+
+
+def _period_item(item):
+    if _is_week_part(item):
+        return item.kind
     start = _date(item.start)
     end = _date(item.end)
     if start == end:
@@ -17,12 +23,43 @@ def _period(item):
     return f"{start} .. {end}"
 
 
+def _period_spec(spec):
+    items = list(spec.items or [])
+    if not items:
+        return "-"
+    if len(items) == 1:
+        return _period_item(items[0])
+    return "[ " + ", ".join(_period_item(item) for item in items) + " ]"
+
+
+def _keep(block):
+    return f"keep {_period_spec(block.periods)}"
+
+
+def _except(block):
+    text = f"except {_period_spec(block.periods)}"
+    keeps = list(block.keeps or [])
+    if not keeps:
+        return text
+    inner = "; ".join(_keep(item) for item in keeps)
+    return f"{text} {{ {inner} }}"
+
+
+def _free(window):
+    text = f"free {_period_spec(window.periods)}"
+    excepts = list(window.excepts or [])
+    if not excepts:
+        return text
+    inner = "; ".join(_except(item) for item in excepts)
+    return f"{text} {{ {inner} }}"
+
+
 def _person(person):
-    free = ", ".join(_period(item) for item in person.free) or "-"
+    free = "; ".join(_free(window) for window in person.free) or "-"
     return (
         f"{person.name} knows={_list(person.knows)} "
         f"partner={person.partner or '-'} "
-        f"visas={_list(person.visas)} free={free}"
+        f"visas={_list(person.visas)} {free}"
     )
 
 

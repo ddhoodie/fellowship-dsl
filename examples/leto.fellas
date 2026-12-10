@@ -9,17 +9,19 @@ trip "Leto 2026" {
         knows [marko, petar]
         partner marko
         visas [schengen]
-        free [
-            05-07-2026 .. 18-07-2026,
-            01-08-2026 .. 10-08-2026,
-            20-08-2026
-        ]
+        free 01-07-2026 .. 31-07-2026 {
+            except 15-07-2026 .. 20-07-2026 {
+                keep weekends
+            }
+        }
     }
 
     person marko {
         partner ana
         visas [schengen]
-        free [ 08-07-2026 .. 22-07-2026 ]
+        free 01-07-2026 .. 31-07-2026 {
+            except weekends
+        }
     }
 
     person petar {
