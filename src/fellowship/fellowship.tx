@@ -1,5 +1,5 @@
-// Sloj 1: trip, opis, valuta, prazno mesto i prazna osoba.
-// Redosled polja unutar trip-a nije bitan.
+// Redosled polja unutar bloka nije bitan.
+// Datum je dan-mesec-godina: 05-07-2026.
 
 Trip:
     'trip' name=STRING '{'
@@ -15,5 +15,19 @@ Place:
 ;
 
 Person:
-    'person' name=ID '{' '}'
+    'person' name=ID '{'
+        ('knows' '[' knows+=ID[','] ']'
+        | 'partner' partner=ID
+        | 'visas' '[' visas+=ID[','] ']'
+        | 'free' '[' free+=FreePeriod[','] ']'
+        )*
+    '}'
+;
+
+FreePeriod:
+    start=Date ('..' end=Date)?
+;
+
+Date:
+    day=/\d{2}/ '-' month=/\d{2}/ '-' year=/\d{4}/
 ;

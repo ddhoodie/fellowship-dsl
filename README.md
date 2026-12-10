@@ -20,9 +20,9 @@ Ceo fajl je jedan blok trip. U njemu stoje ime putovanja, opis, valuta, mesta i 
 
 Imena osoba i mesta su reči bez navodnika i bez razmaka: ana, budva. Naziv konkretnog smeštaja, leta, autobusa ili auta ide u navodnike, jer može imati razmak. Opisi i linkovi su tekst u navodnicima.
 
-Datum se piše kao godina-mesec-dan. Raspon je napisan sa dve tačke, i oba kraja ulaze. Lista ide u uglaste zagrade. Cene su brojevi, smeju imati decimalu, i nisu negativne. Sve cene su u valuti navedenoj u trip-u.
+Datum se piše kao dan-mesec-godina, sa dve cifre za dan i mesec: 05-07-2026. Raspon je napisan sa dve tačke. Jedan dan je samo taj datum. U listi perioda smeju i weekends i workdays.  Cene su brojevi, smeju imati decimalu, i nisu negativne. Sve cene su u valuti navedenoj u trip-u.
 
-Ime koje se pominje ne mora još da ima svoj blok. Ana može da kaže da zna Marka, a person marko da se doda kasnije. Isto važi za mesto: budva može da stoji u želji ili odbijanju i pre place budva.
+Ime koje se pominje ne mora još da ima svoj blok. Ana može da kaže da zna Marka, a person marko da se doda kasnije. Isto važi za mesto: budva može da stoji u želji ili odbijanju i pre place budva. knows [marko] bez person marko je dozvoljeno. Marko onda ne ulazi u grupe.
 
 Procena za mesto kreće tek kad u tom place bloku postoji bar jedan smeštaj i bar jedan prevoz. Dok toga nema, za to mesto nema šta da se izračuna. Kad bar jedan smeštaj i bar jedan prevoz jesu uneti, računa se samo to što piše. Ako je napisan samo bus, nema aviona i nema auta. Ako je napisan jedan smeštaj, taj smeštaj je jedina opcija.
 
@@ -30,7 +30,7 @@ Ako se kod osobe izostave knows, partner ili visas, osoba to nema. Ako se u žel
 
 Grupa ima najmanje dve osobe. Samo ako neko u people izričito dozvoli 1, grupa od jedne osobe može da prođe, i to samo kad taj raspon dozvoljava tu jedinicu.
 
-Osoba koja za neko mesto nema ni wants ni refuses može da uđe u grupu za to mesto, ako prolazi ostale uslove (viza, slobodni dani, i tuđe zabrane).
+Osoba koja za neko mesto nema ni wants ni refuses može da uđe u grupu za to mesto, ako prolazi ostale uslove (viza, slobodni dani, i tuđe zabrane). Predlog se generiše i kad niko nema wants za to mesto, ako grupa inače prolazi.
 
 Više prozora slobodnih dana ne spaja se u jedan. Julski i avgustovski termin ostaju dva odvojena perioda, i put mora da stane u jedan neprekidan presek.
 
@@ -54,7 +54,7 @@ trip "Leto 2026" {
 - trip "Leto 2026" je ime putovanja.
 - description je kratak opis. Može da se izostavi.
 - currency je valuta svih cena u fajlu. Piše se jednom. Primeri: eur, rsd, usd.
-- place i person blokovi koji slede u ostalim odeljcima stoje unutar ovog trip-a. Prazne vitičaste zagrade ovde samo pokazuju mesto. U pravom fajlu unutra ide sadržaj iz narednih primera.
+- place i person blokovi koji slede u ostalim odeljcima stoje unutar ovog trip-a. Prazne vitičaste zagrade ovde samo pokazuju mesto. U pravom fajlu unutra ide sadržaj iz narednih primera. Umesto lokalnog bloka, place i person smeju da dođu i preko import.
 
 ## Mesto
 
@@ -84,19 +84,19 @@ place budva {
     transports {
         flight "10. jul" {
             way return
-            departs 2026-07-10
-            returns 2026-07-17
+            departs 10-07-2026
+            returns 17-07-2026
             price_per_person 80
         }
         flight "10. sep" {
             way return
-            departs 2026-09-10
-            returns 2026-09-17
+            departs 10-09-2026
+            returns 17-09-2026
             price_per_person 200
         }
         bus "Lasta" {
             way oneway
-            departs 2026-07-08
+            departs 08-07-2026
             price_per_person 25
         }
         car "Fiat" {
@@ -143,7 +143,7 @@ Prevoz:
 - Karta je referenca koliko bi prevoz otprilike koštao. Gledaju se datum i cena. Raspon days i broj noći između polaska i povratka ne ulaze u ovaj račun.
 - Za return se cena deli sa 2, i ta polovina je cena za datum polaska. Povratna od 80 na dan 10. jula daje 40 po osobi za taj datum. Povratna od 200 na dan 10. septembra daje 100 po osobi za taj datum.
 - Za oneway cela cena važi za datum polaska. Ne množi se sa dva.
-- Kad grupa ide nekog drugog dana, uzme se bliži od nađenih datuma i njegova cena. To je referenca, ne karta za njihov tačan dan. Ako hoće da idu otprilike mesec dana od jednog od ta dva datuma, procena je cena onog koji je bliži.
+- Kad grupa ide nekog drugog dana, uzme se bliži od nađenih datuma polaska i njegova cena. Za return se gleda blizina do departs. returns ne bira dan. To je referenca, ne karta za njihov tačan dan. Ako hoće da idu otprilike mesec dana od jednog od ta dva datuma, procena je cena onog koji je bliži.
 - Dve karte istog dana: uzima se jeftinija, a druga ostaje zabeležena. Ako imaju istu cenu, uzima se jedna, i stoji koja.
 - car nema datume. seats je broj mesta, najmanje 1. price je cena celog vozila za put do tog mesta. price_per_person je cena po osobi kad je auto pun. Piše se tačno jedno. Iz 280 i 4 mesta izlazi 70 po osobi kad je pun. Iz 35 po osobi i 8 mesta izlazi 280 za vozilo.
 - Broj vozila je zaokruživanje N podeljeno sa seats, na više. Puna cena vozila se množi tim brojem, pa deli na N. Četiri osobe u autu od pet mesta i dalje dele punu cenu jednog auta. Prazno mesto se ne skida.
@@ -159,40 +159,43 @@ person ana {
     knows [marko, petar]
     partner marko
     visas [schengen]
-    free [
-        2026-07-05 .. 2026-07-18,
-        2026-08-01 .. 2026-08-10
-    ]
+    free 01-07-2026 .. 31-07-2026 {
+        except 15-07-2026 .. 20-07-2026 {
+            keep weekends
+        }
+    }
 }
 
 person marko {
     partner ana
     visas [schengen]
-    free [ 2026-07-08 .. 2026-07-22 ]
+    free 01-07-2026 .. 31-07-2026 {
+        except weekends
+    }
 }
 
 person petar {
     visas [schengen]
-    free [ 2026-07-06 .. 2026-07-16 ]
+    free [ 06-07-2026 .. 16-07-2026 ]
 }
 
 person jovan {
     visas [schengen]
-    free [ 2026-07-01 .. 2026-07-31 ]
+    free [ 01-07-2026 .. 31-07-2026 ]
 }
 
 person mila {
     visas [schengen]
-    free [ 2026-07-01 .. 2026-07-31 ]
+    free [ 01-07-2026 .. 31-07-2026 ]
 }
 ```
 
 - person ana uvodi osobu. Ime se koristi u knows, partner i u uslovima drugih.
 - knows je lista ljudi koje osoba poznaje. Veza važi u oba smera: ako Ana navede Marka, i Marko poznaje Anu. Izostavljeno znači da nikog ne poznaje po ovom polju.
-- partner je osoba sa kojom je u vezi. Onda oboje imaju jedno drugo za partnera, i poznaju se. Ako obe strane navedu partnera, mora da bude ista osoba. Inače je greška. Izostavljeno znači da partnera nema.
+- partner je osoba sa kojom je u vezi. Onda oboje imaju jedno drugo za partnera, i poznaju se. Ako obe strane navedu partnera, mora da bude ista osoba. Inače je greška. Izostavljeno znači da partnera nema. with partner u želji, a nema partnera je greška.
 - visas je lista viza koje osoba ima. Izostavljeno znači da nema nijednu. Imena su reči, ista kao u requires_visa.
-- free su periodi kad osoba može da bude na putu, uključujući dan polaska i dan povratka. Više redova su odvojeni periodi. Bez free osoba nema nijedan slobodan dan, pa ne može u grupu. Može da upiše free samo. 
-- Petar, Jovan i Mila nemaju ni wants ni refuses. Mogu da uđu u grupu za mesto, samo neće generisati predlog za putovanje jer wants generiše, a takođe će biti stavljeni u bilo šta jer nemaju refuse (naravno, ukoliko ih neko drugi ne izbaci)
+- free je kad osoba može da bude na putu, uključujući dan polaska i dan povratka. except izbacuje dane iz svog free. keep vraća dane samo iz svog except. except mora da stane u free. keep mora da stane u except. Inače je greška. U listi smeju datum, raspon, weekends i workdays. Jedan dan je samo taj datum. Više free blokova su odvojeni prozori i ne spajaju se. Jednostavan zapis ostaje: free [ 08-07-2026 .. 22-07-2026 ]. Bez free osoba nema nijedan slobodan dan, pa ne može u grupu.
+- Petar, Jovan i Mila nemaju ni wants ni refuses. Mogu da uđu u grupu za mesto, i predlog se i dalje generiše. Stavljaju se u bilo šta jer nemaju refuse, osim ako ih neko drugi ne izbaci.
 
 ## Želje
 
@@ -206,7 +209,7 @@ wants budva {
     without [mila]
     days 5..10
     dates [
-        2026-07-01 .. 2026-08-31
+        01-07-2026 .. 31-08-2026
     ]
     seasons [summer]
     quality [medium, high]
@@ -226,11 +229,11 @@ only_if petar and (marko or jovan)
 
 - wants budva znači da osoba želi to mesto, pod uslovima u bloku.
 - transport je prihvatljiv prevoz: jedna reč ili lista. Vrednosti su car, bus i flight.
-- only_if je ko mora da ide. Može and i or permutacije.
+- only_if je ko mora da ide. Može and i or. and veže jače od or. Zagrade menjaju red. petar or marko and jovan je petar or (marko and jovan).
 - without je lista osoba sa kojima neće u tu grupu. Dovoljno je jedno ime, ili lista. Ako je bilo ko od njih u grupi, ova osoba u tu grupu ne ulazi.
 - days je prihvatljiv broj noći: jedan broj ili raspon. days 7 znači tačno 7 noći. days 5..10 znači od 5 do 10, oba kraja ulaze.
 - dates su datumi u kojima za ovo mesto pristaje da ide, isti oblik kao free. Put mora da upadne i u ovo, i u free svih članova grupe.
-- seasons su godišnja doba: spring, summer, autumn, winter, jedno ili lista. Ceo boravak, od polaska do povratka, mora da padne u traženo doba.
+- seasons su godišnja doba: spring, summer, autumn, winter, jedno ili lista. winter je 01-12 .. kraj februara, spring 01-03 .. 30-06, summer 15-06 .. 15-09, autumn 01-09 .. 31-10. Sezone smeju da se preklapaju. Dan u dve sezone prolazi ako osoba prihvata bar jednu. Ceo boravak, od polaska do povratka, mora da padne u traženo doba. Malo je proširen opseg dana u jednoj sezoni jer obično ljudi to odokativno lupe.
 - quality je prihvatljiv nivo smeštaja, ista tri nivoa kao kod stay. Jedan nivo ili lista.
 - people je prihvatljiva veličina cele grupe, broj ili raspon. Grupa mora da uđe u raspon svakog člana koji je people napisao. Podrazumevani donji prag je 2, i važi za člana koji people nije napisao.
 - budget je koliko ta osoba najviše daje za ceo ovaj put, po sebi, u valuti putovanja. Ako procena izađe veća, plan i dalje važi. Prekoračenje ostaje zabeleženo uz tu osobu. Budget ne bira koji plan pobedi, samo zapažanje. (Možda ovde možemo dodati +- 10% od budžeta ako prelazi onda je okej, u suprotnom nije okej)
