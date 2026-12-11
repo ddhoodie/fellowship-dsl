@@ -63,14 +63,81 @@ def _person(person):
     )
 
 
+def _stay(stay):
+    if stay.price_per_night is not None:
+        price = f"price_per_night={stay.price_per_night}"
+    else:
+        price = f"price_per_night_per_person={stay.price_per_night_per_person}"
+    extras = []
+    if stay.link:
+        extras.append(f"link={stay.link}")
+    if stay.area:
+        extras.append(f"area={stay.area}")
+    if stay.description:
+        extras.append(f"description={stay.description}")
+    extra = (" " + " ".join(extras)) if extras else ""
+    return (
+        f'stay "{stay.name}" quality={stay.quality} '
+        f"fits={stay.fits} {price}{extra}"
+    )
+
+
+def _ticket(kind, item):
+    returns = f" returns={_date(item.returns)}" if item.returns else ""
+    return (
+        f'{kind} "{item.name}" way={item.way} '
+        f"departs={_date(item.departs)}{returns} "
+        f"price_per_person={item.price_per_person}"
+    )
+
+
+def _car(item):
+    if item.price is not None:
+        price = f"price={item.price}"
+    else:
+        price = f"price_per_person={item.price_per_person}"
+    count = f" count={item.count}" if item.count is not None else ""
+    return f'car "{item.name}" seats={item.seats} {price}{count}'
+
+
+def _transport(item):
+    kind = item.__class__.__name__.lower()
+    if kind == "car":
+        return _car(item)
+    return _ticket(kind, item)
+
+
+def _place(place):
+    lines = [
+        f"  {place.name} visa={place.requires_visa or '-'} "
+        f"description={place.description or '-'}"
+    ]
+    if place.stays:
+        lines.append("    stays:")
+        lines.extend(f"      {_stay(stay)}" for stay in place.stays)
+    else:
+        lines.append("    stays: -")
+    if place.transports:
+        lines.append("    transports:")
+        lines.extend(
+            f"      {_transport(item)}" for item in place.transports
+        )
+    else:
+        lines.append("    transports: -")
+    return "\n".join(lines)
+
+
 @generator("fellowship", "cena")
 def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_args):
     """Ispisuje procitano putovanje. Procena cene jos nije uradjena."""
-    places = ", ".join(place.name for place in model.places) or "-"
     print(f"trip: {model.name}")
     print(f"description: {model.description or '-'}")
     print(f"currency: {model.currency or '-'}")
-    print(f"places: {places}")
+    print("places:")
+    if not model.places:
+        print("  -")
+    for place in model.places:
+        print(_place(place))
     print("persons:")
     if not model.persons:
         print("  -")
