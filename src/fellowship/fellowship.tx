@@ -1,5 +1,6 @@
 // Redosled polja unutar bloka nije bitan.
 // Datum je dan-mesec-godina: 05-07-2026.
+// free / except / keep: except stane u free, keep stane u except.
 
 Trip:
     'trip' name=STRING '{'
@@ -19,13 +20,44 @@ Person:
         ('knows' '[' knows+=ID[','] ']'
         | 'partner' partner=ID
         | 'visas' '[' visas+=ID[','] ']'
-        | 'free' '[' free+=FreePeriod[','] ']'
+        | free+=FreeWindow
         )*
     '}'
 ;
 
-FreePeriod:
+FreeWindow:
+    'free' periods=PeriodSpec
+    ( '{'
+        excepts*=ExceptBlock
+    '}' )?
+;
+
+ExceptBlock:
+    'except' periods=PeriodSpec
+    ( '{'
+        keeps*=KeepBlock
+    '}' )?
+;
+
+KeepBlock:
+    'keep' periods=PeriodSpec
+;
+
+PeriodSpec:
+    '[' items+=PeriodItem[','] ']'
+    | items+=PeriodItem
+;
+
+PeriodItem:
+    DateRange | WeekPart
+;
+
+DateRange:
     start=Date ('..' end=Date)?
+;
+
+WeekPart:
+    kind=/weekends|workdays/
 ;
 
 Date:
