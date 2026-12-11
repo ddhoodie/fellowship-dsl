@@ -130,9 +130,13 @@ def _place(place):
 @generator("fellowship", "cena")
 def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_args):
     """Ispisuje procitano putovanje. Procena cene jos nije uradjena."""
+    if model.__class__.__name__ != "Trip":
+        raise TypeError("cena generator radi nad trip fajlom")
+    imports = ", ".join(item.importURI for item in model.imports) or "-"
     print(f"trip: {model.name}")
     print(f"description: {model.description or '-'}")
     print(f"currency: {model.currency or '-'}")
+    print(f"imports: {imports}")
     print("places:")
     if not model.places:
         print("  -")
