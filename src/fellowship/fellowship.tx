@@ -12,7 +12,68 @@ Trip:
 ;
 
 Place:
-    'place' name=ID '{' '}'
+    'place' name=ID '{'
+        ('description' description=STRING
+        | 'requires_visa' requires_visa=ID
+        | stays+=Stays
+        | transports+=Transports
+        )*
+    '}'
+;
+
+Stays:
+    'stays' '{' stays+=Stay '}'
+;
+
+Stay:
+    'stay' name=STRING '{'
+        ('quality' quality=/low|medium|high/
+        | 'fits' fits=INT
+        | 'price_per_night' price_per_night=NUMBER
+        | 'price_per_night_per_person' price_per_night_per_person=NUMBER
+        | 'link' link=STRING
+        | 'area' area=STRING
+        | 'description' description=STRING
+        )*
+    '}'
+;
+
+Transports:
+    'transports' '{' transports+=Transport '}'
+;
+
+Transport:
+    Flight | Bus | Car
+;
+
+Flight:
+    'flight' name=STRING '{'
+        ('way' way=/return|oneway/
+        | 'departs' departs=Date
+        | 'returns' returns=Date
+        | 'price_per_person' price_per_person=NUMBER
+        )*
+    '}'
+;
+
+Bus:
+    'bus' name=STRING '{'
+        ('way' way=/return|oneway/
+        | 'departs' departs=Date
+        | 'returns' returns=Date
+        | 'price_per_person' price_per_person=NUMBER
+        )*
+    '}'
+;
+
+Car:
+    'car' name=STRING '{'
+        ('seats' seats=INT
+        | 'price' price=NUMBER
+        | 'price_per_person' price_per_person=NUMBER
+        | 'count' count=INT
+        )*
+    '}'
 ;
 
 Person:

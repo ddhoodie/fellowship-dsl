@@ -21,6 +21,41 @@ def _one(values, field):
     return items[0]
 
 
+def _required(values, field):
+    value = _one(values, field)
+    if value is None:
+        raise TextXSemanticError(f"{field} je obavezno")
+    return value
+
+
+def _exactly_one_of(first_values, first_name, second_values, second_name):
+    first = _one(first_values, first_name)
+    second = _one(second_values, second_name)
+    if first is None and second is None:
+        raise TextXSemanticError(
+            f"piše se tačno jedno od: {first_name}, {second_name}"
+        )
+    if first is not None and second is not None:
+        raise TextXSemanticError(
+            f"piše se tačno jedno od: {first_name}, {second_name}"
+        )
+    return first, second
+
+
+def _non_negative(value, field):
+    if value is not None and value < 0:
+        raise TextXSemanticError(f"{field} ne sme biti negativno")
+    return value
+
+
+def _positive_int(value, field):
+    if value is None:
+        return None
+    if value < 1:
+        raise TextXSemanticError(f"{field} mora biti najmanje 1")
+    return value
+
+
 def _to_date(value):
     return date(int(value.year), int(value.month), int(value.day))
 
@@ -90,6 +125,74 @@ def _normalize_trip(trip):
     trip.currency = _one(trip.currency, "currency")
 
 
+def _normalize_place(place):
+    place.description = _one(place.description, "description")
+    place.requires_visa = _one(place.requires_visa, "requires_visa")
+    stays_blocks = _as_list(place.stays)
+    transports_blocks = _as_list(place.transports)
+    if len(stays_blocks) > 1:
+        raise TextXSemanticError("stays se piše jednom")
+    if len(transports_blocks) > 1:
+        raise TextXSemanticError("transports se piše jednom")
+    place.stays = list(stays_blocks[0].stays) if stays_blocks else []
+    place.transports = (
+        list(transports_blocks[0].transports) if transports_blocks else []
+    )
+
+
+def _normalize_stay(stay):
+    stay.quality = _required(stay.quality, "quality")
+    stay.fits = _positive_int(_required(stay.fits, "fits"), "fits")
+    price_night, price_person = _exactly_one_of(
+        stay.price_per_night,
+        "price_per_night",
+        stay.price_per_night_per_person,
+        "price_per_night_per_person",
+    )
+    stay.price_per_night = _non_negative(price_night, "price_per_night")
+    stay.price_per_night_per_person = _non_negative(
+        price_person, "price_per_night_per_person"
+    )
+    stay.link = _one(stay.link, "link")
+    stay.area = _one(stay.area, "area")
+    stay.description = _one(stay.description, "description")
+
+
+def _normalize_ticket(ticket, kind):
+    ticket.way = _required(ticket.way, "way")
+    ticket.departs = _required(ticket.departs, "departs")
+    ticket.returns = _one(ticket.returns, "returns")
+    ticket.price_per_person = _non_negative(
+        _required(ticket.price_per_person, "price_per_person"),
+        "price_per_person",
+    )
+    if ticket.way == "return" and ticket.returns is None:
+        raise TextXSemanticError(f"{kind} return zahteva returns")
+    if ticket.way == "oneway" and ticket.returns is not None:
+        raise TextXSemanticError(f"{kind} oneway nema returns")
+
+
+def _normalize_flight(flight):
+    _normalize_ticket(flight, "flight")
+
+
+def _normalize_bus(bus):
+    _normalize_ticket(bus, "bus")
+
+
+def _normalize_car(car):
+    car.seats = _positive_int(_required(car.seats, "seats"), "seats")
+    price, price_person = _exactly_one_of(
+        car.price,
+        "price",
+        car.price_per_person,
+        "price_per_person",
+    )
+    car.price = _non_negative(price, "price")
+    car.price_per_person = _non_negative(price_person, "price_per_person")
+    car.count = _positive_int(_one(car.count, "count"), "count")
+
+
 def _normalize_person(person):
     person.partner = _one(person.partner, "partner")
     person.knows = _as_list(person.knows)
@@ -143,6 +246,11 @@ def fellowship_language():
     metamodel.register_obj_processors(
         {
             "Trip": _normalize_trip,
+            "Place": _normalize_place,
+            "Stay": _normalize_stay,
+            "Flight": _normalize_flight,
+            "Bus": _normalize_bus,
+            "Car": _normalize_car,
             "Person": _normalize_person,
             "Date": _normalize_date,
             "DateRange": _normalize_date_range,
