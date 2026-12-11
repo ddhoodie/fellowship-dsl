@@ -1,14 +1,28 @@
 // Redosled polja unutar bloka nije bitan.
 // Datum je dan-mesec-godina: 05-07-2026.
 // free / except / keep: except stane u free, keep stane u except.
+// import vuče drugi .fellas fajl koji drži samo place i person.
+
+Model:
+    Trip | Library
+;
 
 Trip:
     'trip' name=STRING '{'
-        ('description' description=STRING
+        (imports+=Import
+        | 'description' description=STRING
         | 'currency' currency=ID
         | places+=Place
         | persons+=Person)*
     '}'
+;
+
+Library:
+    (places+=Place | persons+=Person)+
+;
+
+Import:
+    'import' importURI=STRING
 ;
 
 Place:
