@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from os.path import dirname, join
 
 from textx import TextXSemanticError, language, metamodel_from_file
+from textx.scoping.providers import PlainNameImportURI
 
 
 def _as_list(values):
@@ -123,6 +124,37 @@ def _normalize_trip(trip):
     # Polja unutar ponovljene grupe textX drži kao liste, iako smeju jednom.
     trip.description = _one(trip.description, "description")
     trip.currency = _one(trip.currency, "currency")
+    trip.imports = _as_list(getattr(trip, "imports", None))
+    trip.places = _as_list(getattr(trip, "places", None))
+    trip.persons = _as_list(getattr(trip, "persons", None))
+
+
+def _merge_imported(model, _metamodel):
+    if model.__class__.__name__ != "Trip":
+        return
+
+    seen_places = {place.name for place in model.places}
+    seen_persons = {person.name for person in model.persons}
+
+    for imp in model.imports:
+        loaded = getattr(imp, "_tx_loaded_models", None) or []
+        if not loaded:
+            raise TextXSemanticError(f"import nije učitan: {imp.importURI}")
+        for lib in loaded:
+            if lib.__class__.__name__ != "Library":
+                raise TextXSemanticError(
+                    f"import mora da sadrži samo place i person: {imp.importURI}"
+                )
+            for place in _as_list(lib.places):
+                if place.name in seen_places:
+                    raise TextXSemanticError(f"place {place.name} se ponavlja")
+                seen_places.add(place.name)
+                model.places.append(place)
+            for person in _as_list(lib.persons):
+                if person.name in seen_persons:
+                    raise TextXSemanticError(f"person {person.name} se ponavlja")
+                seen_persons.add(person.name)
+                model.persons.append(person)
 
 
 def _normalize_place(place):
@@ -243,6 +275,7 @@ def fellowship_language():
         join(dirname(__file__), "fellowship.tx"),
         autokwd=True,
     )
+    metamodel.register_scope_providers({"*.*": PlainNameImportURI()})
     metamodel.register_obj_processors(
         {
             "Trip": _normalize_trip,
@@ -258,4 +291,5 @@ def fellowship_language():
             "FreeWindow": _normalize_free_window,
         }
     )
+    metamodel.register_model_processor(_merge_imported)
     return metamodel

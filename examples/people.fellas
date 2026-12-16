@@ -1,0 +1,33 @@
+person ana {
+    knows [marko, petar]
+    partner marko
+    visas [schengen]
+    free 01-07-2026 .. 31-07-2026 {
+        except 15-07-2026 .. 20-07-2026 {
+            keep weekends
+        }
+    }
+}
+
+person marko {
+    partner ana
+    visas [schengen]
+    free 01-07-2026 .. 31-07-2026 {
+        except weekends
+    }
+}
+
+person petar {
+    visas [schengen]
+    free [ 06-07-2026 .. 16-07-2026 ]
+}
+
+person jovan {
+    visas [schengen]
+    free [ 01-07-2026 .. 31-07-2026 ]
+}
+
+person mila {
+    visas [schengen]
+    free [ 01-07-2026 .. 31-07-2026 ]
+}
