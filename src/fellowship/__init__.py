@@ -230,6 +230,59 @@ def _normalize_person(person):
     person.knows = _as_list(person.knows)
     person.visas = _as_list(person.visas)
     person.free = _as_list(person.free)
+    person.wants = _as_list(person.wants)
+
+
+def _normalize_wants(wants):
+    transport = _one(wants.transport, "transport")
+    wants.transport = _as_list(transport.items) if transport is not None else []
+    wants.with_partner = _one(wants.with_partner, "with partner") is not None
+    wants.only_if = _one(wants.only_if, "only_if")
+    without = _one(wants.without, "without")
+    wants.without = _as_list(without.items) if without is not None else []
+    wants.days = _one(wants.days, "days")
+    wants.dates = _one(wants.dates, "dates")
+    seasons = _one(wants.seasons, "seasons")
+    wants.seasons = _as_list(seasons.items) if seasons is not None else []
+    quality = _one(wants.quality, "quality")
+    wants.quality = _as_list(quality.items) if quality is not None else []
+    wants.people = _one(wants.people, "people")
+    wants.budget = _non_negative(_one(wants.budget, "budget"), "budget")
+
+
+def _normalize_int_range(value):
+    if not value.has_max:
+        value.max = value.min
+    _positive_int(value.min, "raspon")
+    if value.max < value.min:
+        raise TextXSemanticError("kraj raspona je pre početka")
+
+
+def _normalize_only_if_expr(expr):
+    expr.terms = _as_list(expr.terms)
+
+
+def _normalize_only_if_and(node):
+    node.factors = _as_list(node.factors)
+
+
+def _normalize_only_if_atom(atom):
+    if atom.person in ("and", "or"):
+        raise TextXSemanticError(f"neispravan uslov u only_if: {atom.person}")
+
+
+def _normalize_dates_window(window):
+    window.excepts = _as_list(window.excepts)
+    if not window.excepts:
+        return
+    dates_days = _expand_period_spec(window.periods)
+    for except_block in window.excepts:
+        except_block.keeps = _as_list(except_block.keeps)
+        except_days = _expand_period_spec(except_block.periods, dates_days)
+        _ensure_subset(except_days, dates_days, "except", "dates")
+        for keep_block in except_block.keeps:
+            keep_days = _expand_period_spec(keep_block.periods, except_days)
+            _ensure_subset(keep_days, except_days, "keep", "except")
 
 
 def _normalize_date(value):
@@ -285,6 +338,12 @@ def fellowship_language():
             "Bus": _normalize_bus,
             "Car": _normalize_car,
             "Person": _normalize_person,
+            "Wants": _normalize_wants,
+            "IntRange": _normalize_int_range,
+            "OnlyIfExpr": _normalize_only_if_expr,
+            "OnlyIfAnd": _normalize_only_if_and,
+            "OnlyIfAtom": _normalize_only_if_atom,
+            "DatesWindow": _normalize_dates_window,
             "Date": _normalize_date,
             "DateRange": _normalize_date_range,
             "PeriodSpec": _normalize_period_spec,
