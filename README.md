@@ -282,4 +282,51 @@ textx generate examples/leto.fellas --target cena
 
 `textx list-languages` treba da pokaže `fellowship (*.fellas)`.
 
+## Podrška u editoru (textX-LS / LSP)
+
+Paket `fellowship` se instalira zajedno sa `textx-ls-server`, `textx-gen-coloring` i `textx-gen-vscode` i registruje jezik `fellowship (*.fellas)` za **textX-LS**, kao i prošireni LSP server `fellowship-ls` koji dodaje automatsko dopunjavanje (completion) za `.fellas` fajlove.
+
+### Šta radi u editoru
+
+- **Bojenje sintakse (TextMate)**: automatski se generiše iz [fellowship.tx](src/fellowship/fellowship.tx) preko `textx-gen-coloring` / `textX-LS`.
+- **Provera grešaka uživo (diagnostics)**: sintaksne i semantičke greške se podvlače prilikom otvaranja i izmene fajla.
+- **Dopunjavanje (completion)** preko `fellowship-ls`:
+  - **Imena osoba** gde jezik očekuje osobu: `knows [...]`, `partner`, `only_if` (uključujući posle `and`, `or`, `(`), `without` i `if_going`.
+  - **Imena mesta** gde jezik očekuje mesto: `wants` i ulazi u `refuses { ... }`.
+  - Imena se čitaju iz trenutnog fajla, importovanih `.fellas` fajlova i ostalih `.fellas` fajlova u istom folderu (npr. dok se menja `examples/people.fellas`, `wants ` nudi `budva` iz `examples/budva.fellas`).
+  - Dopunjuju se i vrednosti polja (`car`/`bus`/`flight`, `spring`/`summer`/`autumn`/`winter`, `low`/`medium`/`high`, `return`/`oneway`, `weekends`/`workdays`, vize) i ključne reči blokova.
+
+### Podešavanje
+
+1. Instaliraj paket u aktivnom virtuelnom okruženju:
+
+```
+pip install -e .
+```
+
+2. **VS Code (textX ekstenzija)**:
+   - Instaliraj ekstenziju **textX** (`textX.textx`) iz VS Code Marketplace-a.
+   - U podešavanjima ekstenzije podesi Python putanju na `.venv` u kom je instaliran `fellowship` (ili otvori komandnu paletu i pokreni `textX: Install project` u editable modu za ovaj folder).
+   - Otvori bilo koji `.fellas` fajl (npr. `examples/leto.fellas`) — bojenje sintakse i provera grešaka rade automatski.
+
+3. **Pokretanje LSP servera sa dopunjavanjem (`fellowship-ls`)**:
+   - Standardni ulaz/izlaz (STDIO, podrazumevano — za VS Code, Neovim i ostale LSP klijente):
+
+```
+fellowship-ls --stdio
+```
+
+   - Ili preko TCP-a:
+
+```
+fellowship-ls --tcp --host 127.0.0.1 --port 8080
+```
+
+4. **Generisanje TextMate gramatike za bojenje sintakse (opciono, ručno)**:
+
+```
+textx generate src/fellowship/fellowship.tx --target textmate --name fellowship -o fellowship.tmLanguage.json --overwrite
+```
+
+
 

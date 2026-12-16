@@ -41,7 +41,7 @@ Stays:
 
 Stay:
     'stay' name=STRING '{'
-        ('quality' quality=/low|medium|high/
+        ('quality' quality=QualityLevel
         | 'fits' fits=INT
         | 'price_per_night' price_per_night=NUMBER
         | 'price_per_night_per_person' price_per_night_per_person=NUMBER
@@ -62,7 +62,7 @@ Transport:
 
 Flight:
     'flight' name=STRING '{'
-        ('way' way=/return|oneway/
+        ('way' way=WayKind
         | 'departs' departs=Date
         | 'returns' returns=Date
         | 'price_per_person' price_per_person=NUMBER
@@ -72,12 +72,16 @@ Flight:
 
 Bus:
     'bus' name=STRING '{'
-        ('way' way=/return|oneway/
+        ('way' way=WayKind
         | 'departs' departs=Date
         | 'returns' returns=Date
         | 'price_per_person' price_per_person=NUMBER
         )*
     '}'
+;
+
+WayKind:
+    'return' | 'oneway'
 ;
 
 Car:
@@ -224,7 +228,11 @@ DateRange:
 ;
 
 WeekPart:
-    kind=/weekends|workdays/
+    kind=WeekPartKind
+;
+
+WeekPartKind:
+    'weekends' | 'workdays'
 ;
 
 Date:
