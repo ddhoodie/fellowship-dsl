@@ -36,6 +36,16 @@ person marko {
     free 01-07-2026 .. 31-07-2026 {
         except weekends
     }
+    refuses {
+        brussels {}
+        budva {
+            seasons [winter]
+            transport [bus]
+        }
+        budva {
+            if_going [jovan]
+        }
+    }
 }
 
 person petar {

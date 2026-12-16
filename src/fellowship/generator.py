@@ -115,6 +115,21 @@ def _wants(wants):
     return " ".join(parts)
 
 
+def _refuse(entry):
+    parts = [entry.place]
+    if entry.seasons:
+        parts.append(f"seasons={_list(entry.seasons)}")
+    if entry.transport:
+        parts.append(f"transport={_list(entry.transport)}")
+    if entry.dates is not None:
+        parts.append(f"dates={_dates(entry.dates)}")
+    if entry.if_going:
+        parts.append(f"if_going={_list(entry.if_going)}")
+    if len(parts) == 1:
+        return f"{entry.place} {{}}"
+    return " ".join(parts)
+
+
 def _person(person):
     free = "; ".join(_free(window) for window in person.free) or "-"
     lines = [
@@ -125,6 +140,9 @@ def _person(person):
     if person.wants:
         lines.append("    wants:")
         lines.extend(f"      {_wants(item)}" for item in person.wants)
+    if person.refuses:
+        lines.append("    refuses:")
+        lines.extend(f"      {_refuse(item)}" for item in person.refuses)
     return "\n".join(lines)
 
 
