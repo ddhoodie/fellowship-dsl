@@ -231,6 +231,20 @@ def _normalize_person(person):
     person.visas = _as_list(person.visas)
     person.free = _as_list(person.free)
     person.wants = _as_list(person.wants)
+    refuses_blocks = _as_list(person.refuses)
+    if len(refuses_blocks) > 1:
+        raise TextXSemanticError("refuses se piše jednom")
+    person.refuses = list(refuses_blocks[0].entries) if refuses_blocks else []
+
+
+def _normalize_refuse_entry(entry):
+    seasons = _one(entry.seasons, "seasons")
+    entry.seasons = _as_list(seasons.items) if seasons is not None else []
+    transport = _one(entry.transport, "transport")
+    entry.transport = _as_list(transport.items) if transport is not None else []
+    entry.dates = _one(entry.dates, "dates")
+    if_going = _one(entry.if_going, "if_going")
+    entry.if_going = _as_list(if_going.items) if if_going is not None else []
 
 
 def _normalize_wants(wants):
@@ -339,6 +353,7 @@ def fellowship_language():
             "Car": _normalize_car,
             "Person": _normalize_person,
             "Wants": _normalize_wants,
+            "RefuseEntry": _normalize_refuse_entry,
             "IntRange": _normalize_int_range,
             "OnlyIfExpr": _normalize_only_if_expr,
             "OnlyIfAnd": _normalize_only_if_and,

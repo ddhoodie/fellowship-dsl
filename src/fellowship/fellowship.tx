@@ -97,6 +97,7 @@ Person:
         | 'visas' '[' visas+=ID[','] ']'
         | free+=FreeWindow
         | wants+=Wants
+        | refuses+=Refuses
         )*
     '}'
 ;
@@ -175,6 +176,20 @@ DatesWindow:
     ( '{'
         excepts*=ExceptBlock
     '}' )?
+;
+
+Refuses:
+    'refuses' '{' entries+=RefuseEntry '}'
+;
+
+RefuseEntry:
+    place=ID '{'
+        ('seasons' seasons=SeasonList
+        | 'transport' transport=TransportList
+        | dates+=DatesWindow
+        | 'if_going' if_going=PersonList
+        )*
+    '}'
 ;
 
 FreeWindow:
