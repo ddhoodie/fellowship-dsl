@@ -54,13 +54,78 @@ def _free(window):
     return f"{text} {{ {inner} }}"
 
 
+def _dates(window):
+    text = _period_spec(window.periods)
+    excepts = list(window.excepts or [])
+    if not excepts:
+        return text
+    inner = "; ".join(_except(item) for item in excepts)
+    return f"{text} {{ {inner} }}"
+
+
+def _int_range(value):
+    if value.min == value.max:
+        return str(value.min)
+    return f"{value.min}..{value.max}"
+
+
+def _only_if_atom(atom, parent_is_and=False):
+    if atom.expr is not None:
+        text = _only_if(atom.expr)
+        if parent_is_and and len(atom.expr.terms) > 1:
+            return f"({text})"
+        return text
+    return atom.person
+
+
+def _only_if_and(node):
+    factors = list(node.factors or [])
+    is_and = len(factors) > 1
+    return " and ".join(
+        _only_if_atom(factor, parent_is_and=is_and) for factor in factors
+    )
+
+
+def _only_if(expr):
+    return " or ".join(_only_if_and(term) for term in (expr.terms or []))
+
+
+def _wants(wants):
+    parts = [f"wants {wants.place}"]
+    if wants.transport:
+        parts.append(f"transport={_list(wants.transport)}")
+    if wants.with_partner:
+        parts.append("with_partner=yes")
+    if wants.only_if is not None:
+        parts.append(f"only_if=({_only_if(wants.only_if)})")
+    if wants.without:
+        parts.append(f"without={_list(wants.without)}")
+    if wants.days is not None:
+        parts.append(f"days={_int_range(wants.days)}")
+    if wants.dates is not None:
+        parts.append(f"dates={_dates(wants.dates)}")
+    if wants.seasons:
+        parts.append(f"seasons={_list(wants.seasons)}")
+    if wants.quality:
+        parts.append(f"quality={_list(wants.quality)}")
+    if wants.people is not None:
+        parts.append(f"people={_int_range(wants.people)}")
+    if wants.budget is not None:
+        parts.append(f"budget={wants.budget}")
+    return " ".join(parts)
+
+
 def _person(person):
     free = "; ".join(_free(window) for window in person.free) or "-"
-    return (
-        f"{person.name} knows={_list(person.knows)} "
+    lines = [
+        f"  {person.name} knows={_list(person.knows)} "
         f"partner={person.partner or '-'} "
         f"visas={_list(person.visas)} {free}"
-    )
+    ]
+    if person.wants:
+        lines.append("    wants:")
+        lines.extend(f"      {_wants(item)}" for item in person.wants)
+    return "\n".join(lines)
 
 
 def _stay(stay):
@@ -146,4 +211,4 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
     if not model.persons:
         print("  -")
     for person in model.persons:
-        print(f"  {_person(person)}")
+        print(_person(person))

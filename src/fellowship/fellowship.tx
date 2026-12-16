@@ -96,8 +96,85 @@ Person:
         | 'partner' partner=ID
         | 'visas' '[' visas+=ID[','] ']'
         | free+=FreeWindow
+        | wants+=Wants
         )*
     '}'
+;
+
+Wants:
+    'wants' place=ID '{'
+        ('transport' transport=TransportList
+        | with_partner+=WithPartner
+        | 'only_if' only_if=OnlyIfExpr
+        | 'without' without=PersonList
+        | 'days' days=IntRange
+        | dates+=DatesWindow
+        | 'seasons' seasons=SeasonList
+        | 'quality' quality=QualityList
+        | 'people' people=IntRange
+        | 'budget' budget=NUMBER
+        )*
+    '}'
+;
+
+WithPartner:
+    'with' 'partner'
+;
+
+TransportList:
+    '[' items+=TransportKind[','] ']'
+    | items=TransportKind
+;
+
+TransportKind:
+    'car' | 'bus' | 'flight'
+;
+
+PersonList:
+    '[' items+=ID[','] ']'
+    | items=ID
+;
+
+SeasonList:
+    '[' items+=SeasonKind[','] ']'
+    | items=SeasonKind
+;
+
+SeasonKind:
+    'spring' | 'summer' | 'autumn' | 'winter'
+;
+
+QualityList:
+    '[' items+=QualityLevel[','] ']'
+    | items=QualityLevel
+;
+
+QualityLevel:
+    'low' | 'medium' | 'high'
+;
+
+IntRange:
+    min=INT (has_max?='..' max=INT)?
+;
+
+OnlyIfExpr:
+    terms+=OnlyIfAnd['or']
+;
+
+OnlyIfAnd:
+    factors+=OnlyIfAtom['and']
+;
+
+OnlyIfAtom:
+    '(' expr=OnlyIfExpr ')'
+    | person=ID
+;
+
+DatesWindow:
+    'dates' periods=PeriodSpec
+    ( '{'
+        excepts*=ExceptBlock
+    '}' )?
 ;
 
 FreeWindow:

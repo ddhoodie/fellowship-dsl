@@ -7,6 +7,27 @@ person ana {
             keep weekends
         }
     }
+    wants budva {
+        transport [car, bus]
+        with partner
+        only_if petar or jovan
+        without [mila]
+        days 5..10
+        dates [
+            01-07-2026 .. 31-08-2026
+        ]
+        seasons [summer]
+        quality [medium, high]
+        people 2..5
+        budget 400
+    }
+    wants kotor {
+        transport car
+        only_if petar and (marko or jovan)
+        days 7
+        seasons summer
+        quality high
+    }
 }
 
 person marko {
