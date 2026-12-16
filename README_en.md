@@ -282,3 +282,49 @@ textx generate examples/leto.fellas --target cena
 
 `textx list-languages` should show `fellowship (*.fellas)`.
 
+## Editor support (textX-LS / LSP)
+
+Installing `fellowship` also installs `textx-ls-server`, `textx-gen-coloring`, and `textx-gen-vscode`, registers `fellowship (*.fellas)` with **textX-LS**, and provides the `fellowship-ls` language server extending `textX-LS` with context-aware completion for `.fellas` files.
+
+### What works in the editor
+
+- **Syntax highlighting (TextMate)**: generated directly from [fellowship.tx](src/fellowship/fellowship.tx) via `textx-gen-coloring` / `textX-LS`.
+- **Live diagnostics**: syntax and semantic errors are underlined as you open and edit `.fellas` files.
+- **Completion** via `fellowship-ls`:
+  - **Person names** where the language expects a person: `knows [...]`, `partner`, `only_if` (including after `and`, `or`, `(`), `without`, and `if_going`.
+  - **Place names** where the language expects a place: `wants` and entries inside `refuses { ... }`.
+  - Names are collected from the current file, imported `.fellas` files, and sibling `.fellas` files in the same folder (for example, editing `examples/people.fellas` completes `budva` from `examples/budva.fellas`).
+  - Field values (`car`/`bus`/`flight`, `spring`/`summer`/`autumn`/`winter`, `low`/`medium`/`high`, `return`/`oneway`, `weekends`/`workdays`, visas) and block keywords also complete.
+
+### Setup
+
+1. Install the package in your virtual environment:
+
+```
+pip install -e .
+```
+
+2. **VS Code (textX extension)**:
+   - Install the **textX** extension (`textX.textx`) from the VS Code Marketplace.
+   - Point its Python interpreter setting to the `.venv` where `fellowship` is installed (or run `textX: Install project` in editable mode from the Command Palette for this folder).
+   - Open any `.fellas` file (e.g. `examples/leto.fellas`) for syntax highlighting and live diagnostics.
+
+3. **Running the language server with completion (`fellowship-ls`)**:
+   - Over STDIO (default — for VS Code, Neovim, or any LSP client):
+
+```
+fellowship-ls --stdio
+```
+
+   - Or over TCP:
+
+```
+fellowship-ls --tcp --host 127.0.0.1 --port 8080
+```
+
+4. **Generating the TextMate syntax highlighting grammar manually (optional)**:
+
+```
+textx generate src/fellowship/fellowship.tx --target textmate --name fellowship -o fellowship.tmLanguage.json --overwrite
+```
+
