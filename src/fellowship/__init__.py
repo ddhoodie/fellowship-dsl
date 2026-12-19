@@ -156,6 +156,25 @@ def _merge_imported(model, _metamodel):
                 seen_persons.add(person.name)
                 model.persons.append(person)
 
+    _validate_partners(model)
+
+
+def _validate_partners(trip):
+    persons = {person.name: person for person in trip.persons}
+    for person in trip.persons:
+        for wish in person.wants:
+            if wish.with_partner and not person.partner:
+                raise TextXSemanticError(
+                    f"person {person.name}: with partner zahteva partner"
+                )
+
+        partner = persons.get(person.partner)
+        if partner is not None and partner.partner not in (None, person.name):
+            raise TextXSemanticError(
+                f"person {person.name}: partner {partner.name} "
+                f"ima drugog partnera ({partner.partner})"
+            )
+
 
 def _normalize_place(place):
     place.description = _one(place.description, "description")
