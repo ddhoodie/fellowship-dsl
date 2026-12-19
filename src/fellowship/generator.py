@@ -1,6 +1,7 @@
 from textx import generator
 
 from fellowship.matching import find_proposals
+from fellowship.pricing import estimate_proposal, money
 
 
 def _date(value):
@@ -214,7 +215,7 @@ def _place(place):
 
 @generator("fellowship", "cena")
 def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_args):
-    """Ispisuje putovanje i grupe koje mogu da putuju."""
+    """Ispisuje putovanje, moguće grupe i procene cene."""
     if model.__class__.__name__ != "Trip":
         raise TypeError("cena generator radi nad trip fajlom")
     imports = ", ".join(item.importURI for item in model.imports) or "-"
@@ -234,13 +235,40 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
         print(_person(person))
     print("proposals:")
     found = False
+    places = {place.name: place for place in model.places}
     for proposal in find_proposals(model):
+        place = places[proposal.place]
+        estimate = estimate_proposal(model, proposal)
+        if estimate is None and place.stays and place.transports:
+            continue
         found = True
+        overruns = {
+            item.person: item for item in estimate.overruns
+        } if estimate is not None else {}
+        members = ", ".join(
+            f"{name} (over budget by {money(overruns[name].amount)} "
+            f"{model.currency or '-'})" if name in overruns else name
+            for name in proposal.people
+        )
+        details = "estimate=unavailable"
+        if estimate is not None:
+            details = (
+                f'stay_sample="{estimate.stay}" '
+                f"fits_delta={estimate.stay_fits_difference} "
+                f'transport_sample="{estimate.transport}" '
+                f"per_person={money(estimate.per_person)} {model.currency or '-'}"
+            )
+            if len(estimate.stay_candidates) > 1:
+                details += f" stay_candidates={_list(estimate.stay_candidates)}"
+            if len(estimate.transport_candidates) > 1:
+                details += f" transport_candidates={_list(estimate.transport_candidates)}"
+            if estimate.vehicles is not None:
+                details += f" vehicles={estimate.vehicles}"
         print(
-            f"  {proposal.place}: {', '.join(proposal.people)} "
+            f"  {proposal.place}: {members} "
             f"{_date(proposal.departure)} .. {_date(proposal.return_date)} "
             f"nights={proposal.nights} transport={proposal.transport} "
-            f"quality={proposal.quality}"
+            f"quality={proposal.quality} {details}"
         )
     if not found:
         print("  -")
