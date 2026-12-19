@@ -1,5 +1,7 @@
 from textx import generator
 
+from fellowship.matching import find_proposals
+
 
 def _date(value):
     return f"{value.day}-{value.month}-{value.year}"
@@ -212,7 +214,7 @@ def _place(place):
 
 @generator("fellowship", "cena")
 def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_args):
-    """Ispisuje procitano putovanje. Procena cene jos nije uradjena."""
+    """Ispisuje putovanje i grupe koje mogu da putuju."""
     if model.__class__.__name__ != "Trip":
         raise TypeError("cena generator radi nad trip fajlom")
     imports = ", ".join(item.importURI for item in model.imports) or "-"
@@ -230,3 +232,15 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
         print("  -")
     for person in model.persons:
         print(_person(person))
+    print("proposals:")
+    found = False
+    for proposal in find_proposals(model):
+        found = True
+        print(
+            f"  {proposal.place}: {', '.join(proposal.people)} "
+            f"{_date(proposal.departure)} .. {_date(proposal.return_date)} "
+            f"nights={proposal.nights} transport={proposal.transport} "
+            f"quality={proposal.quality}"
+        )
+    if not found:
+        print("  -")
