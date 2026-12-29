@@ -33,6 +33,7 @@ class Estimate:
     vehicles: int | None
     per_person: Decimal
     overruns: tuple[BudgetOverrun, ...]
+    ticket_days_difference: int | None = None
 
 
 def _stay_sample(place, size, quality):
@@ -75,7 +76,7 @@ def _transport_sample(place, proposal):
         if not eligible:
             return None
         chosen, vehicles, price = min(eligible, key=lambda item: item[2])
-        return chosen.name, tuple(car.name for car, _, _ in eligible), vehicles, price
+        return chosen.name, tuple(car.name for car, _, _ in eligible), vehicles, price, None
 
     def departure(ticket):
         value = ticket.departs
@@ -93,7 +94,7 @@ def _transport_sample(place, proposal):
     chosen = min(nearest, key=ticket_price)
     return (
         chosen.name, tuple(ticket.name for ticket in nearest), None,
-        ticket_price(chosen),
+        ticket_price(chosen), distance,
     )
 
 
@@ -108,7 +109,13 @@ def estimate_proposal(trip, proposal):
         return None
 
     stay, stay_candidates, nightly_per_person = sample
-    transport_name, transport_candidates, vehicles, travel_per_person = transport
+    (
+        transport_name,
+        transport_candidates,
+        vehicles,
+        travel_per_person,
+        ticket_days_difference,
+    ) = transport
     per_person = nightly_per_person * proposal.nights + travel_per_person
     names = set(proposal.people)
     overruns = []
@@ -139,6 +146,7 @@ def estimate_proposal(trip, proposal):
         vehicles=vehicles,
         per_person=per_person,
         overruns=tuple(overruns),
+        ticket_days_difference=ticket_days_difference,
     )
 
 
