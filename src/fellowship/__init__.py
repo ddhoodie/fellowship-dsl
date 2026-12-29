@@ -120,6 +120,57 @@ def _ensure_subset(child, parent, child_name, parent_name):
     )
 
 
+def _unique(items, field):
+    seen = set()
+    for item in items:
+        if item in seen:
+            raise TextXSemanticError(f"{field} ima duplikat: {item}")
+        seen.add(item)
+
+
+def _ensure_unique_names(items, kind):
+    seen = set()
+    for item in items:
+        if item.name in seen:
+            raise TextXSemanticError(f"{kind} {item.name} se ponavlja")
+        seen.add(item.name)
+    return seen
+
+
+def _remaining_days(window):
+    days = _expand_period_spec(window.periods)
+    removed = set()
+    restored = set()
+    for exception in window.excepts:
+        exception_days = _expand_period_spec(exception.periods, days)
+        removed.update(exception_days)
+        for keep in exception.keeps:
+            restored.update(_expand_period_spec(keep.periods, exception_days))
+    return days - removed | restored
+
+
+def _only_if_names(expr):
+    names = set()
+    if expr is None:
+        return names
+    for term in _as_list(expr.terms):
+        for factor in _as_list(term.factors):
+            if factor.expr is not None:
+                names.update(_only_if_names(factor.expr))
+            elif factor.person:
+                names.add(factor.person)
+    return names
+
+
+def _unconditional_refuse(entry):
+    return (
+        not entry.seasons
+        and not entry.transport
+        and entry.dates is None
+        and not entry.if_going
+    )
+
+
 def _normalize_trip(trip):
     # Polja unutar ponovljene grupe textX drži kao liste, iako smeju jednom.
     trip.description = _one(trip.description, "description")
@@ -130,11 +181,16 @@ def _normalize_trip(trip):
 
 
 def _merge_imported(model, _metamodel):
-    if model.__class__.__name__ != "Trip":
+    kind = model.__class__.__name__
+    if kind == "Library":
+        _ensure_unique_names(_as_list(model.places), "place")
+        _ensure_unique_names(_as_list(model.persons), "person")
+        return
+    if kind != "Trip":
         return
 
-    seen_places = {place.name for place in model.places}
-    seen_persons = {person.name for person in model.persons}
+    seen_places = _ensure_unique_names(model.places, "place")
+    seen_persons = _ensure_unique_names(model.persons, "person")
 
     for imp in model.imports:
         loaded = getattr(imp, "_tx_loaded_models", None) or []
@@ -189,6 +245,10 @@ def _normalize_place(place):
     place.transports = (
         list(transports_blocks[0].transports) if transports_blocks else []
     )
+    if stays_blocks and not place.stays:
+        raise TextXSemanticError("stays ne sme biti prazan")
+    if transports_blocks and not place.transports:
+        raise TextXSemanticError("transports ne sme biti prazan")
 
 
 def _normalize_stay(stay):
@@ -221,6 +281,8 @@ def _normalize_ticket(ticket, kind):
         raise TextXSemanticError(f"{kind} return zahteva returns")
     if ticket.way == "oneway" and ticket.returns is not None:
         raise TextXSemanticError(f"{kind} oneway nema returns")
+    if ticket.returns is not None and _to_date(ticket.returns) < _to_date(ticket.departs):
+        raise TextXSemanticError(f"{kind} returns je pre departs")
 
 
 def _normalize_flight(flight):
@@ -254,6 +316,55 @@ def _normalize_person(person):
     if len(refuses_blocks) > 1:
         raise TextXSemanticError("refuses se piše jednom")
     person.refuses = list(refuses_blocks[0].entries) if refuses_blocks else []
+    if refuses_blocks and not person.refuses:
+        raise TextXSemanticError("refuses ne sme biti prazan")
+
+    _unique(person.knows, "knows")
+    _unique(person.visas, "visas")
+    if person.name in person.knows:
+        raise TextXSemanticError(f"person {person.name}: knows ne sme da navede sebe")
+    if person.partner == person.name:
+        raise TextXSemanticError(f"person {person.name}: partner ne sme biti ista osoba")
+
+    wanted = []
+    refused_always = {
+        entry.place for entry in person.refuses if _unconditional_refuse(entry)
+    }
+    for wish in person.wants:
+        if wish.place in wanted:
+            raise TextXSemanticError(
+                f"person {person.name}: wants {wish.place} se ponavlja"
+            )
+        wanted.append(wish.place)
+        if wish.place in refused_always:
+            raise TextXSemanticError(
+                f"person {person.name}: wants i refuses za {wish.place}"
+            )
+        if person.name in wish.without:
+            raise TextXSemanticError(
+                f"person {person.name}: without ne sme da navede sebe"
+            )
+        only_if = _only_if_names(wish.only_if)
+        if person.name in only_if:
+            raise TextXSemanticError(
+                f"person {person.name}: only_if ne sme da navede sebe"
+            )
+        overlap = only_if.intersection(wish.without)
+        if overlap:
+            sample = min(overlap)
+            raise TextXSemanticError(
+                f"person {person.name}: {sample} je i u only_if i u without"
+            )
+        if wish.with_partner and person.partner in wish.without:
+            raise TextXSemanticError(
+                f"person {person.name}: with partner i without {person.partner}"
+            )
+
+    for entry in person.refuses:
+        if person.name in entry.if_going:
+            raise TextXSemanticError(
+                f"person {person.name}: if_going ne sme da navede sebe"
+            )
 
 
 def _normalize_refuse_entry(entry):
@@ -264,6 +375,9 @@ def _normalize_refuse_entry(entry):
     entry.dates = _one(entry.dates, "dates")
     if_going = _one(entry.if_going, "if_going")
     entry.if_going = _as_list(if_going.items) if if_going is not None else []
+    _unique(entry.seasons, "seasons")
+    _unique(entry.transport, "transport")
+    _unique(entry.if_going, "if_going")
 
 
 def _normalize_wants(wants):
@@ -281,6 +395,10 @@ def _normalize_wants(wants):
     wants.quality = _as_list(quality.items) if quality is not None else []
     wants.people = _one(wants.people, "people")
     wants.budget = _non_negative(_one(wants.budget, "budget"), "budget")
+    _unique(wants.transport, "transport")
+    _unique(wants.without, "without")
+    _unique(wants.seasons, "seasons")
+    _unique(wants.quality, "quality")
 
 
 def _normalize_int_range(value):
@@ -306,16 +424,17 @@ def _normalize_only_if_atom(atom):
 
 def _normalize_dates_window(window):
     window.excepts = _as_list(window.excepts)
-    if not window.excepts:
-        return
-    dates_days = _expand_period_spec(window.periods)
-    for except_block in window.excepts:
-        except_block.keeps = _as_list(except_block.keeps)
-        except_days = _expand_period_spec(except_block.periods, dates_days)
-        _ensure_subset(except_days, dates_days, "except", "dates")
-        for keep_block in except_block.keeps:
-            keep_days = _expand_period_spec(keep_block.periods, except_days)
-            _ensure_subset(keep_days, except_days, "keep", "except")
+    if window.excepts:
+        dates_days = _expand_period_spec(window.periods)
+        for except_block in window.excepts:
+            except_block.keeps = _as_list(except_block.keeps)
+            except_days = _expand_period_spec(except_block.periods, dates_days)
+            _ensure_subset(except_days, dates_days, "except", "dates")
+            for keep_block in except_block.keeps:
+                keep_days = _expand_period_spec(keep_block.periods, except_days)
+                _ensure_subset(keep_days, except_days, "keep", "except")
+    if not _remaining_days(window):
+        raise TextXSemanticError("dates nema nijedan dan posle except")
 
 
 def _normalize_date(value):
@@ -352,6 +471,8 @@ def _normalize_free_window(window):
         for keep_block in except_block.keeps:
             keep_days = _expand_period_spec(keep_block.periods, except_days)
             _ensure_subset(keep_days, except_days, "keep", "except")
+    if not _remaining_days(window):
+        raise TextXSemanticError("free nema nijedan dan posle except")
 
 
 @language("fellowship", "*.fellas")
