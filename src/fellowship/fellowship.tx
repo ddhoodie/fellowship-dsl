@@ -36,7 +36,7 @@ Place:
 ;
 
 Stays:
-    'stays' '{' stays+=Stay '}'
+    'stays' '{' stays*=Stay '}'
 ;
 
 Stay:
@@ -53,7 +53,7 @@ Stay:
 ;
 
 Transports:
-    'transports' '{' transports+=Transport '}'
+    'transports' '{' transports*=Transport '}'
 ;
 
 Transport:
@@ -183,7 +183,7 @@ DatesWindow:
 ;
 
 Refuses:
-    'refuses' '{' entries+=RefuseEntry '}'
+    'refuses' '{' entries*=RefuseEntry '}'
 ;
 
 RefuseEntry:
