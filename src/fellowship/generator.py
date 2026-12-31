@@ -1,7 +1,10 @@
 from textx import generator
 
+from fellowship.diagnostics import diagnose_place
 from fellowship.matching import find_proposals
 from fellowship.pricing import estimate_proposal, money
+
+FAR_TICKET_DAYS = 7
 
 
 def _date(value):
@@ -236,12 +239,14 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
     print("proposals:")
     found = False
     places = {place.name: place for place in model.places}
+    usable_by_place = {place.name: [] for place in model.places}
     for proposal in find_proposals(model):
         place = places[proposal.place]
         estimate = estimate_proposal(model, proposal)
         if estimate is None and place.stays and place.transports:
             continue
         found = True
+        usable_by_place[proposal.place].append((proposal, estimate))
         overruns = {
             item.person: item for item in estimate.overruns
         } if estimate is not None else {}
@@ -264,6 +269,11 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
                 details += f" transport_candidates={_list(estimate.transport_candidates)}"
             if estimate.vehicles is not None:
                 details += f" vehicles={estimate.vehicles}"
+            if (
+                estimate.ticket_days_difference is not None
+                and estimate.ticket_days_difference >= FAR_TICKET_DAYS
+            ):
+                details += f" ticket_date_diff={estimate.ticket_days_difference}d"
         print(
             f"  {proposal.place}: {members} "
             f"{_date(proposal.departure)} .. {_date(proposal.return_date)} "
@@ -272,3 +282,18 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
         )
     if not found:
         print("  -")
+
+    explanations = [
+        diag
+        for place in model.places
+        if (diag := diagnose_place(model, place, usable_by_place[place.name])) is not None
+    ]
+    if explanations:
+        print("explanations:")
+        for diag in explanations:
+            if diag.status == "over_budget":
+                print(f"  {diag.place}: proposals exist, but {diag.reason}")
+            else:
+                print(f"  {diag.place}: no proposal ({diag.reason})")
+            if diag.suggestion:
+                print(f"    suggestion: {diag.suggestion}")
