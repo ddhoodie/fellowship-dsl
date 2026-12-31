@@ -3,8 +3,8 @@ from textx import generator
 from fellowship.diagnostics import diagnose_place
 from fellowship.matching import find_proposals
 from fellowship.pricing import estimate_proposal, money
+from fellowship.warnings import FAR_TICKET_DAYS, trip_warnings
 
-FAR_TICKET_DAYS = 7
 
 
 def _date(value):
@@ -221,6 +221,13 @@ def cena_generator(metamodel, model, output_path, overwrite, debug, **custom_arg
     """Ispisuje putovanje, moguće grupe i procene cene."""
     if model.__class__.__name__ != "Trip":
         raise TypeError("cena generator radi nad trip fajlom")
+    print("warnings:")
+    warnings = trip_warnings(model)
+    if warnings:
+        for warning in warnings:
+            print(f"  {warning}")
+    else:
+        print("  -")
     imports = ", ".join(item.importURI for item in model.imports) or "-"
     print(f"trip: {model.name}")
     print(f"description: {model.description or '-'}")
